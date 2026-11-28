@@ -35,7 +35,7 @@ To keep the models elsewhere (another disk, a shared path), set `MODELS_DIR` for
 ```sh
 export MODELS_DIR=/srv/nmt/models MODELS_AINA_DIR=/srv/nmt/models-aina
 make download-models
-make docker-run-all-services   # or plain: docker compose up -d
+make docker-run-all-services   # or plain: docker compose --profile batch up -d
 ```
 
 ## Updating the models
@@ -68,7 +68,7 @@ Without them, the API simply uses the Softcatalà models. With them, a client ch
 
 ## With Docker Compose (recommended)
 
-This starts the `translate-service` webserver (the HTTP API) and the `translate-batch` worker (which translates uploaded files) as in production, using [`compose.yml`](./compose.yml).
+[`compose.yml`](./compose.yml) runs the `translate-service` webserver (the HTTP API). The `translate-batch` worker (which translates uploaded files) is gated behind the `batch` profile, so you only start it when you need file processing.
 
 1. Download the models (see above).
 
@@ -81,7 +81,8 @@ This starts the `translate-service` webserver (the HTTP API) and the `translate-
 3. Start the services in the background:
 
    ```sh
-   make docker-run-all-services      # runs: docker compose up -d
+   docker compose up -d                   # just the API
+   docker compose --profile batch up -d   # API + batch worker (same as make docker-run-all-services)
    ```
 
    The API listens on port **8700**. Try it with curl. Single-quote the URL, so your shell doesn't treat `|` as a pipe or `!` as history expansion:
@@ -101,16 +102,18 @@ This starts the `translate-service` webserver (the HTTP API) and the `translate-
 
 Compose creates its own network. To join a shared external network instead, as in production, uncomment the `networks` block in [`compose.yml`](./compose.yml).
 
-## Only the API webserver
+Without the batch worker, file uploads (`/translate_file/`) are accepted but never processed.
 
-To run the HTTP API without the batch worker:
+## Only the API webserver (without Compose)
+
+To run the HTTP API directly with `docker run`, no Compose needed:
 
 ```sh
 make docker-build-translate-service
 make docker-run-translate-service
 ```
 
-It mounts `./models-data` and `./models-data-aina` for you. File uploads (`/translate_file/`) are accepted but never processed, because there is no batch worker to translate them.
+It mounts `./models-data` and `./models-data-aina` for you.
 
 # The API
 

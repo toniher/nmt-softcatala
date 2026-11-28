@@ -1,7 +1,17 @@
 services:
+  use-models-tools:
+    image: use-models-tools:latest
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: use-models-tools/docker/Dockerfile
+
   translate-service:
     image: translate-service:latest
     restart: always
+    build:
+      context: .
+      dockerfile: serving/translate-service/docker/Dockerfile
     ports:
       - "8700:8700"
 
@@ -25,9 +35,26 @@ services:
       retries: 3
       start_period: 30s
 
+  translate-service-test:
+    image: translate-service-test:latest
+    profiles: ["test"]
+    build:
+      context: .
+      dockerfile: serving/translate-service/docker/Dockerfile-test
+    ports:
+      - "8700:8700"
+
+    volumes:
+      - ${MODELS_DIR:-./models-data}:/srv/models:ro
+      - ${MODELS_AINA_DIR:-./models-data-aina}:/srv/models-aina:ro
+
   translate-batch:
     image: translate-batch:latest
+    profiles: ["batch"]
     restart: always
+    build:
+      context: .
+      dockerfile: serving/translate-batch/docker/Dockerfile
 
     volumes:
       - traductor-files:/srv/data

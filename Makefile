@@ -20,16 +20,16 @@ check-models:
 	  -e MODELS_AINA_DIR=/srv/models-aina python:3.12-slim python -I /srv/manifests/check-models.py
 
 docker-build-use-models-tools:
-	docker build -t use-models-tools . -f use-models-tools/docker/Dockerfile;
+	docker compose --profile tools build use-models-tools;
 
 docker-build-translate-service:
-	docker build -t translate-service . -f serving/translate-service/docker/Dockerfile;
+	docker compose build translate-service;
 
 docker-build-translate-service-test: docker-build-translate-service
-	docker build -t translate-service-test . -f serving/translate-service/docker/Dockerfile-test;
+	docker compose --profile test build translate-service-test;
 
 docker-build-translate-batch:
-	docker build -t translate-batch . -f serving/translate-batch/docker/Dockerfile;
+	docker compose --profile batch build translate-batch;
 
 docker-run-translate-batch:
 	docker volume create traductor-files;
@@ -42,7 +42,7 @@ docker-run-translate-service-test:
 	docker run -it --rm -p 8700:8700 -v "$(MODELS_DIR)":/srv/models:ro -v "$(MODELS_AINA_DIR)":/srv/models-aina:ro translate-service-test;
 
 docker-run-all-services:
-	MODELS_DIR="$(MODELS_DIR)" MODELS_AINA_DIR="$(MODELS_AINA_DIR)" docker compose up -d;
+	MODELS_DIR="$(MODELS_DIR)" MODELS_AINA_DIR="$(MODELS_AINA_DIR)" docker compose --profile batch up -d;
 
 generate-bias-terms:
 	cd gender-bias-detection/ &&  python3 extract-terms.py
