@@ -33,7 +33,6 @@ import logging.handlers
 import psutil
 import threading
 from genderbiasdetection import GenderBiasDetectionFactory
-from engineselector import select_model, available_pairs, resolve_engine
 from languages import langpair_to_iso639_3, language_name
 
 app = Flask(__name__)
@@ -41,7 +40,6 @@ app.json.sort_keys = False  # Flask sorts keys by default; keep insertion order
 CORS(app)
 
 MODELS = '/srv/models/'
-MODELS_AINA = '/srv/models-aina/'
 UPLOAD_FOLDER = '/srv/data/files/'
 
 # Upload cap; translate-batch relies on it (it no longer truncates files itself).
@@ -51,10 +49,8 @@ app.config['MAX_CONTENT_LENGTH'] = MAX_UPLOAD_BYTES + 64 * 1024
 # One long text ties up a translator for minutes; longer texts belong in /translate_file/.
 MAX_QUERY_CHARS = 20000
 
-# Translation engines (model families), each a dict keyed by ISO 639-3 pair.
-# "softcatala" is the default and the fallback for any other engine.
-DEFAULT_ENGINE = "softcatala"
-ENGINES = {"softcatala": {}, "aina": {}}
+# Loaded models, keyed by ISO 639-3 pair.
+MODELS_BY_PAIR = {}
 
 # Per-worker stats (gunicorn runs several workers; /health reports its own pid's numbers).
 # Guarded by a lock because each worker serves requests from several threads.
@@ -64,23 +60,18 @@ total_seconds = 0
 translate_chars = 0
 total_words = 0
 
-def _load_engine(engine, models_path):
-    if not os.path.isdir(models_path):
-        print(f"No models for engine '{engine}' at {models_path}, skipping")
+def load_models():
+    if not os.path.isdir(MODELS):
+        print(f"No models at {MODELS}, skipping")
         return
 
     # Hidden dirs are download leftovers (.staging, .old-<pair>), not models.
-    model_directories = [d for d in next(os.walk(models_path))[1] if not d.startswith('.')]
+    model_directories = [d for d in next(os.walk(MODELS))[1] if not d.startswith('.')]
     for model_dir in model_directories:
-        print(f"[{engine}] Model dir: {model_dir}")
-        ENGINES[engine][model_dir] = CTranslate(f"{models_path}", model_dir)
+        print(f"Model dir: {model_dir}")
+        MODELS_BY_PAIR[model_dir] = CTranslate(MODELS, model_dir)
 
-    print(f"[{engine}] {len(ENGINES[engine])} models loaded")
-
-
-def load_models():
-    _load_engine("softcatala", MODELS)
-    _load_engine("aina", MODELS_AINA)
+    print(f"{len(MODELS_BY_PAIR)} models loaded")
 
 
 
@@ -145,10 +136,9 @@ def apertium_translate_process(values):
         return _bad_request(f"El text és massa llarg (màxim {MAX_QUERY_CHARS} caràcters). "
                             "Per a textos més llargs, feu servir la traducció de fitxers.")
 
-    engine = values.get('engine')
     languages = langpair_to_iso639_3(langpair)
 
-    openNMT = select_model(ENGINES, DEFAULT_ENGINE, languages, engine)
+    openNMT = MODELS_BY_PAIR.get(languages)
     if openNMT is None:
         return _bad_request("No podem traduir en aquest parell de llengües")
 
@@ -193,9 +183,8 @@ def stats():
 def version_api():
 
     result = {}
-    engine = resolve_engine(ENGINES, DEFAULT_ENGINE, request.args.get('engine'))
 
-    for model in ENGINES[engine].values():
+    for model in MODELS_BY_PAIR.values():
         result[model.get_model_name()] = model.get_model_description()
 
     return result
@@ -216,7 +205,7 @@ def upload_file():
     email = request.values.get('email', '')
     model_name = request.values.get('model_name', '')
 
-    if model_name not in ENGINES[DEFAULT_ENGINE]:
+    if model_name not in MODELS_BY_PAIR:
         return _bad_request("No podem traduir en aquest parell de llengües")
 
     if file is None or not file.filename:
@@ -270,7 +259,7 @@ def list_pairs():
     result = {}
     responseData = []
 
-    for pair in available_pairs(ENGINES, DEFAULT_ENGINE, request.args.get('engine')):
+    for pair in sorted(MODELS_BY_PAIR):
         src, trg = pair.split("-")
 
         pair = { "sourceLanguage": src,
