@@ -19,6 +19,9 @@ check-models:
 	  -v "$(MODELS_AINA_DIR)":/srv/models-aina:ro -e MODELS_URL -e MODELS_DIR=/srv/models \
 	  -e MODELS_AINA_DIR=/srv/models-aina python:3.12-slim python -I /srv/manifests/check-models.py
 
+flores-benchmark:
+	MODELS="$(MODELS)" ./use-models-tools/benchmarks/flores.sh
+
 docker-build-use-models-tools:
 	docker compose --profile tools build use-models-tools;
 

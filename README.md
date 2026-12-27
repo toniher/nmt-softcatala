@@ -10,7 +10,7 @@ All the models built by Softcatalà are published at https://github.com/Softcata
 * *gender-bias-detection*: scripts that derive the gender-bias term lists used by the translation API
 * *models*: model manifests and download scripts (`models.list`, `aina-models.list`)
 * *serving*: the translation API microservice, plus its batch worker and sample HTML client
-* *use-models-tools*: library and CLI tools to translate text files or PO files with the models
+* *use-models-tools*: library and CLI tools to translate text files or PO files with the models, plus a FLORES-200 benchmark (`benchmarks/`)
 
 # Requirements
 
@@ -141,7 +141,7 @@ The translation is in `responseData.translatedText`. For English and Basque sour
 
 `serving/html-client/` is a sample web page that uses these methods.
 
-# Using the models in your machine
+# Using the models on your machine
 
 Use this to translate large volumes with the same models that run in production. Download the models you need and build the command line tool:
 
@@ -150,7 +150,7 @@ make download-models MODELS="eng-cat cat-eng"
 make docker-build-use-models-tools
 ```
 
-The commands below mount your current directory (the files to translate) at `/srv/files` and the models at `/srv/models`. `-m` names the model to use, and it must be a pair you downloaded into `models-data/`.
+The commands below mount your current directory (the files to translate) at `/srv/files` and the models at `/srv/models`. `-m` names the model to use, and it must be a pair you downloaded into `models-data/`. If you set `MODELS_DIR`, mount that directory instead.
 
 To translate a text file:
 
@@ -197,6 +197,26 @@ make docker-build-translate-service-test
 make docker-run-translate-service-test
 ```
 
+## FLORES-200 benchmark
+Run this after upgrading a library in `use-models-tools/requirements.txt` to see whether translations changed. It translates the 1,012 sentences of the [FLORES-200](https://github.com/facebookresearch/flores/tree/main/flores200) `devtest` set with all 22 published models, once with the old library versions and once with the new ones, and compares BLEU, chrF, the output line by line, and speed. Both sides use the `nmt_sc` code in your working tree, so only the libraries differ.
+
+The script reads both sets of versions from Git, so commit the upgrade first. Besides Docker and Make you need Git:
+
+```sh
+# Old: the versions before the last commit that changed requirements.txt. New: HEAD
+make flores-benchmark
+
+# Choose the two versions, or try a single pair first
+make flores-benchmark BASE_REF=<commit> NEW_REF=<commit>
+make flores-benchmark MODELS=eng-cat
+```
+It downloads its own copy of the models, including `cat-spa` and `spa-cat`, into `../nmt-flores-bench` (set `BENCH_DIR` to move it; `MODELS_DIR` is not used). The first run downloads about 7.5 GB and keeps about 2.5 GB on disk. A full run took about an hour on an Intel i9-10900F. The results go to `results/<id>/` in that directory:
+
+* `report.md`: versions, scores per model, number of differing lines, errors and timings
+* `differences.txt`: up to 20 differing sentences per model, to read side by side
+
+If a run is interrupted, run the same command again and it keeps the finished translations. It runs on CPU and translates plain sentences, so it does not cover CUDA, PO files or markup. The other settings are listed at the top of [`flores.sh`](./use-models-tools/benchmarks/flores.sh).
+
 ## Performance test
 
 `serving/perf-tests/tune.sh` load-tests the translation service with `wrk`. It starts its own service container and runs `wrk` in another, so it needs only Docker, the `translate-service` image and the `eng-cat` model:
@@ -209,7 +229,7 @@ serving/perf-tests/tune.sh 2:4:1:6    # the default layout (WORKERS:THREADS:INTE
 
 For a short sentence and a paragraph, at 1, 4, 8 and 16 concurrent connections, it reports requests per second, median and p99 latency, and errors. It also reports the container's memory.
 
-Before shipping changes that could affect translation speed, run it on the same host before and after the change, and compare.
+Before shipping changes that could affect translation speed, run it on the same host before and after the change, and compare. The FLORES-200 benchmark above times the translation library alone; `tune.sh` measures the whole service under load.
 
 ## Tuning for a host
 
