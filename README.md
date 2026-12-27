@@ -185,7 +185,7 @@ The translation is written to `ca.po-ca.po`; add `-t <file>` to choose another n
 The unit tests run on your machine with Python 3.12:
 
 ```sh
-pip install nose2==0.16.0 -r use-models-tools/requirements.txt
+pip install -e "./use-models-tools[test]"
 make run-tests
 ```
 
@@ -198,12 +198,12 @@ make docker-run-translate-service-test
 ```
 
 ## FLORES-200 benchmark
-Run this after upgrading a library in `use-models-tools/requirements.txt` to see whether translations changed. It translates the 1,012 sentences of the [FLORES-200](https://github.com/facebookresearch/flores/tree/main/flores200) `devtest` set with all 22 published models, once with the old library versions and once with the new ones, and compares BLEU, chrF, the output line by line, and speed. Both sides use the `nmt_sc` code in your working tree, so only the libraries differ.
+Run this after upgrading a library in `use-models-tools/pyproject.toml` to see whether translations changed. It translates the 1,012 sentences of the [FLORES-200](https://github.com/facebookresearch/flores/tree/main/flores200) `devtest` set with all 22 published models, once with the old library versions and once with the new ones, and compares BLEU, chrF, the output line by line, and speed. Both sides use the `nmt_sc` code in your working tree, so only the libraries differ.
 
 The script reads both sets of versions from Git, so commit the upgrade first. Besides Docker and Make you need Git:
 
 ```sh
-# Old: the versions before the last commit that changed requirements.txt. New: HEAD
+# Old: the last commit with different library versions. New: HEAD
 make flores-benchmark
 
 # Choose the two versions, or try a single pair first

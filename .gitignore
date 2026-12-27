@@ -12,3 +12,7 @@ __pycache__/
 
 # tokenade — legacy per-project embedding model cache (now global)
 .fastembed_cache/
+
+# Created by pip install <directory>
+build/
+*.egg-info/

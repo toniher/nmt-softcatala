@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "translate-service-api-tests"
+version = "1.0.0"
+description = "API tests for translate-service"
+requires-python = ">=3.12"
+dependencies = [
+    "nose2==0.16.0",
+    "requests==2.34.2",
+]
+
+# Scripts, not an importable package: installing this directory only installs the dependencies.
+[tool.setuptools]
+py-modules = []

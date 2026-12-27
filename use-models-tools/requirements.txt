@@ -1,5 +1,0 @@
-polib==1.2.0
-sentencepiece==0.2.3
-ctranslate2==4.9.5
-lxml==6.2.1
-regex==2026.12.28

@@ -3,3 +3,5 @@ models-data/
 training-sets/*
 
 models-data-aina/
+**/build/
+**/*.egg-info/

@@ -5,8 +5,8 @@
 # Both sides use the nmt_sc code of the working tree; only the pins differ.
 #
 #   BENCH_DIR=...    models, data and results (default: ../nmt-flores-bench, ~2.5 GB)
-#   BASE_REF=...     git ref with the "old" requirements.txt
-#                    (default: before the last commit that changed it)
+#   BASE_REF=...     git ref with the "old" library versions
+#                    (default: the last commit whose versions differ from NEW_REF)
 #   NEW_REF=...      git ref with the "new" one (default: HEAD)
 #   MODELS="..."     pairs to run (default: all, including cat-spa/spa-cat)
 #   JOBS=4           translations run at once, 4 threads each
@@ -19,8 +19,6 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 BENCH_DIR="$(realpath -m "${BENCH_DIR:-$REPO/../nmt-flores-bench}")"
-REQ=use-models-tools/requirements.txt
-BASE_REF="${BASE_REF:-$(git -C "$REPO" log -2 --format=%h -- "$REQ" | tail -1)}"
 NEW_REF="${NEW_REF:-HEAD}"
 JOBS="${JOBS:-4}"
 SPEED_MODELS="${SPEED_MODELS-eng-cat cat-eng cat-jpn}"
@@ -28,8 +26,29 @@ NOISE_MODELS="eng-cat cat-jpn deu-cat"
 IMAGE=python:3.12.16-slim-bookworm
 
 mkdir -p "$BENCH_DIR"/{dl,models,flores,home,req}
-git -C "$REPO" show "$BASE_REF:$REQ" > "$BENCH_DIR/req/old.txt"
-git -C "$REPO" show "$NEW_REF:$REQ" > "$BENCH_DIR/req/new.txt"
+
+# Library versions at a git ref, one per line. Older commits have requirements.txt.
+pins() {
+    local dir=use-models-tools toml
+    if toml="$(git -C "$REPO" show "$1:$dir/pyproject.toml" 2>/dev/null)"; then
+        docker run --rm -i "$IMAGE" python -c 'import sys, tomllib
+print(*tomllib.load(sys.stdin.buffer)["project"]["dependencies"], sep="\n")' <<< "$toml"
+    else
+        git -C "$REPO" show "$1:$dir/requirements.txt"
+    fi
+}
+
+NEW_PINS="$(pins "$NEW_REF")"
+if [ -z "${BASE_REF:-}" ]; then
+    for ref in $(git -C "$REPO" log --format=%h "$NEW_REF" -- \
+                 use-models-tools/pyproject.toml use-models-tools/requirements.txt); do
+        [ "$(pins "$ref")" = "$NEW_PINS" ] || { BASE_REF=$ref; break; }
+    done
+    [ -n "${BASE_REF:-}" ] || { echo "No commit with other library versions; set BASE_REF." >&2; exit 1; }
+fi
+OLD_PINS="$(pins "$BASE_REF")"
+echo "$OLD_PINS" > "$BENCH_DIR/req/old.txt"
+echo "$NEW_PINS" > "$BENCH_DIR/req/new.txt"
 echo "sacrebleu[ja]==2.6.0" > "$BENCH_DIR/req/score.txt"
 
 # Reuse the download script with a manifest that also has the commented-out pairs.

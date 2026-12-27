@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "translate-service"
+version = "1.0.0"
+description = "Translation API microservice"
+requires-python = ">=3.12"
+# Also needs use-models-tools, installed by path in the Dockerfile. Not listed here: pip would
+# look for it on PyPI, where the name is unregistered and anyone could claim it.
+dependencies = [
+    "flask==3.1.3",
+    "flask_cors==6.0.5",
+    "gunicorn==27.0.1",
+    "psutil==7.2.2",
+]
+
+# Scripts, not an importable package: installing this directory only installs the dependencies.
+[tool.setuptools]
+py-modules = []

@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "translate-batch"
+version = "1.0.0"
+description = "Worker that translates uploaded files"
+requires-python = ">=3.12"
+# Also needs use-models-tools, installed by path in the Dockerfile. Not listed here: pip would
+# look for it on PyPI, where the name is unregistered and anyone could claim it.
+dependencies = []
+
+# Scripts, not an importable package: installing this directory only installs the dependencies.
+[tool.setuptools]
+py-modules = []
