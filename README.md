@@ -8,7 +8,7 @@ All the models built by Softcatalà are published at https://github.com/Softcata
 
 * *data-processing-tools*: scripts that convert corpora (TMX, PO, WikiMatrix) into OpenNMT plain-text training format
 * *gender-bias-detection*: scripts that derive the gender-bias term lists used by the translation API
-* *models*: model manifest and download script (`models.list`)
+* *models*: model manifests and download scripts (`models.list`, `aina-models.list`)
 * *serving*: the translation API microservice, plus its batch worker and sample HTML client
 * *use-models-tools*: library and CLI tools to translate text files or PO files with the models
 
@@ -30,10 +30,10 @@ make download-models MODELS="eng-cat cat-eng"
 
 There is one directory per language pair (e.g. `eng-cat`). The download runs inside a throwaway container, so Docker is all you need. Pairs already up to date are skipped, so you can re-run the command safely.
 
-To keep the models elsewhere (another disk, a shared path), set `MODELS_DIR`. Every `make` target (download, check, run) and `compose.yml` reads them, so export them once in your shell or pass them to each command:
+To keep the models elsewhere (another disk, a shared path), set `MODELS_DIR` for Softcatalà models and `MODELS_AINA_DIR` for AINA ones. Every `make` target (download, check, run) and `compose.yml` reads them, so export them once in your shell or pass them to each command:
 
 ```sh
-export MODELS_DIR=/srv/nmt/models
+export MODELS_DIR=/srv/nmt/models MODELS_AINA_DIR=/srv/nmt/models-aina
 make download-models
 make docker-run-all-services   # or plain: docker compose --profile batch up -d
 ```
@@ -47,6 +47,22 @@ make check-models
 ```
 
 To update a pair, change its line in `models/models.list` to the new zip name, run `make download-models` again and restart the services (they load the models at startup). The download replaces any pair whose installed date differs from the manifest and skips the rest.
+
+AINA models work the same way. Their version is a fingerprint of the model files on HuggingFace. A line in `models/aina-models.list` follows the latest release unless a commit is added as a third column to pin it.
+
+## Optional: AINA models
+
+The API can also serve the [AINA](https://langtech-bsc.gitbook.io/aina-kit/models/models-de-traduccio-automatica) translation models, built by Projecte Aina (Barcelona Supercomputing Center) and published on HuggingFace. They go into a separate `./models-data-aina/` directory:
+
+```sh
+# All the models listed in models/aina-models.list
+make download-aina-models
+
+# ...or only selected pairs
+make download-aina-models MODELS="eng-cat cat-eng"
+```
+
+Without them, the API simply uses the Softcatalà models. With them, a client chooses AINA per request by adding `engine=aina`. If there is no AINA model for the requested pair, the Softcatalà one is used instead.
 
 # Running the translation API
 
@@ -73,6 +89,7 @@ To update a pair, change its line in `models/models.list` to the new zip name, r
 
    ```sh
    curl 'http://localhost:8700/translate?langpair=en|ca&q=Hello!'
+   curl 'http://localhost:8700/translate?langpair=en|ca&q=Hello!&engine=aina'   # with AINA models
    ```
 
    `docker compose logs -f` shows the requests as they come in.
@@ -96,7 +113,7 @@ make docker-build-translate-service
 make docker-run-translate-service
 ```
 
-It mounts `./models-data` for you.
+It mounts `./models-data` and `./models-data-aina` for you.
 
 # The API
 
@@ -106,9 +123,9 @@ Translators can plug machine translation straight into their existing tools. The
 
 | Method | Verb | Parameters |
 | --- | --- | --- |
-| `/translate` | GET | `langpair` (e.g. `en\|ca`, 2- or 3-letter codes), `q` (the text, up to 20,000 characters) |
+| `/translate` | GET | `langpair` (e.g. `en\|ca`, 2- or 3-letter codes), `q` (the text, up to 20,000 characters), optional `engine` (`aina`) |
 | `/translate/` | POST | same as GET, as form fields (a POST to `/translate` is redirected here) |
-| `/listPairs` | GET | |
+| `/listPairs` | GET | optional `engine` |
 | `/listLanguageNames` | GET | `languages` (space-separated 3-letter codes), optional `locale` (`ca` for Catalan names, English otherwise) |
 
 The translation is in `responseData.translatedText`. For English and Basque source texts, the response can also carry a `message`: a notice in Catalan listing nouns that may refer to people without marking their gender, so the translation may need adapting.
@@ -118,7 +135,7 @@ The translation is in `responseData.translatedText`. For English and Basque sour
 | Method | Verb | What it does |
 | --- | --- | --- |
 | `/translate_file/` | POST | Queues a `.txt` or `.po` file (`file`, up to 8 MB) for translation with `model_name` (e.g. `eng-cat`). The result is emailed to `email` |
-| `/version/` | GET | Description and test scores of each loaded model |
+| `/version/` | GET | Description and test scores of each loaded model (optional `engine`) |
 | `/health` | GET | Memory use and request statistics of the process that answers |
 | `/stats/` | GET | Calls, words and files per language pair on `date` (`YYYY-MM-DD`; the last 7 days are kept) |
 

@@ -1,0 +1,31 @@
+# Default set of AINA (Projecte Aina / BSC) translation models to download.
+#
+# One "<huggingface_repo_id> <pair> [<commit>]" per line. The optional third
+# column pins a full HuggingFace commit sha; without it the latest (main) is
+# used. The pair is the directory name the model is normalized into and the key
+# the translation service uses when engine=aina is requested (see
+# serving/translate-service/translate-service.py).
+#
+# AINA models are published on HuggingFace as CTranslate2 models (model.bin, a
+# shared_vocabulary.json or .txt, and usually config.json) plus a SentencePiece
+# model (spm.model).
+# download-aina-models.sh normalizes them into the same on-disk layout the
+# Softcatalà models use, so nmt_sc.ctranslate.CTranslate loads them unchanged.
+#
+# Comment out a line to exclude a model, or use MODELS="eng-cat cat-eng" to
+# download only a subset. See models/download-aina-models.sh.
+
+projecte-aina/aina-translator-en-ca eng-cat
+projecte-aina/aina-translator-ca-en cat-eng
+
+# Additional language pairs (commented out by default)
+#projecte-aina/aina-translator-es-ca spa-cat
+#projecte-aina/aina-translator-ca-es cat-spa
+#projecte-aina/aina-translator-fr-ca fra-cat
+#projecte-aina/aina-translator-ca-fr cat-fra
+#projecte-aina/aina-translator-de-ca deu-cat
+#projecte-aina/aina-translator-ca-de cat-deu
+#projecte-aina/aina-translator-it-ca ita-cat
+#projecte-aina/aina-translator-ca-it cat-ita
+#projecte-aina/aina-translator-pt-ca por-cat
+#projecte-aina/aina-translator-ca-pt cat-por

@@ -18,6 +18,7 @@ services:
     volumes:
       - traductor-files:/srv/data
       - ${MODELS_DIR:-./models-data}:/srv/models:ro
+      - ${MODELS_AINA_DIR:-./models-data-aina}:/srv/models-aina:ro
 
     # Process/thread layout: tune for the host with serving/TUNING.md and serving/perf-tests/tune.sh
     environment:
@@ -45,6 +46,7 @@ services:
 
     volumes:
       - ${MODELS_DIR:-./models-data}:/srv/models:ro
+      - ${MODELS_AINA_DIR:-./models-data-aina}:/srv/models-aina:ro
 
   translate-batch:
     image: translate-batch:latest
