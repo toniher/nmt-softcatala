@@ -50,6 +50,9 @@ MAX_UPLOAD_BYTES = 8192 * 1024
 app.config['MAX_CONTENT_LENGTH'] = MAX_UPLOAD_BYTES + 64 * 1024
 # One long text ties up a translator for minutes; longer texts belong in /translate_file/.
 MAX_QUERY_CHARS = 20000
+# /align/ takes single sentences.
+MAX_ALIGN_PAIRS = 50
+MAX_ALIGN_CHARS = 2000
 
 # Translation engines (model families), each a dict keyed by ISO 639-3 pair.
 # "softcatala" is the default and the fallback for any other engine.
@@ -175,6 +178,35 @@ def apertium_translate_process(values):
     result['responseData'] = responseData
     result['time'] = str(time_used)
     return result
+
+def _valid_align_pair(pair):
+    if not isinstance(pair, dict):
+        return False
+    source, target, spans = pair.get('source'), pair.get('target'), pair.get('spans')
+    return (all(isinstance(text, str) and len(text) <= MAX_ALIGN_CHARS for text in (source, target))
+            and isinstance(spans, list) and len(spans) <= MAX_ALIGN_PAIRS
+            and all(isinstance(span, list) and len(span) == 2 and all(type(n) is int for n in span) for span in spans))
+
+
+@app.route('/align/', methods=['POST'])
+def align_api():
+    values = request.get_json(silent=True)
+    if not isinstance(values, dict) or not isinstance(values.get('langpair'), str) \
+            or not isinstance(values.get('pairs'), list):
+        return _bad_request("Cal especificar els paràmetres 'langpair' i 'pairs' en JSON")
+
+    pairs = values['pairs']
+    if len(pairs) > MAX_ALIGN_PAIRS or not all(_valid_align_pair(pair) for pair in pairs):
+        return _bad_request(f"Cada element de 'pairs' ha de tenir 'source', 'target' (màxim {MAX_ALIGN_CHARS} "
+                            f"caràcters) i 'spans'; màxim {MAX_ALIGN_PAIRS} elements")
+
+    model = select_model(ENGINES, DEFAULT_ENGINE, langpair_to_iso639_3(values['langpair']), values.get('engine'))
+    if model is None:
+        return _bad_request("No podem traduir en aquest parell de llengües")
+
+    alignments = model.align([(pair['source'], pair['target'], pair['spans']) for pair in pairs])
+    return {'responseStatus': 200, 'responseData': {'alignments': alignments}}
+
 
 @app.route('/stats/', methods=['GET'])
 def stats():

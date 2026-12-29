@@ -125,6 +125,7 @@ Translators can plug machine translation straight into their existing tools. The
 | --- | --- | --- |
 | `/translate` | GET | `langpair` (e.g. `en\|ca`, 2- or 3-letter codes), `q` (the text, up to 20,000 characters), optional `engine` (`aina`) |
 | `/translate/` | POST | same as GET, as form fields (a POST to `/translate` is redirected here) |
+| `/align/` | POST | JSON: `langpair`, `pairs` (up to 50 of `{source, target, spans}`: a sentence, any translation of it and `[start, end]` character positions in the source), optional `engine`. `responseData.alignments` has, per pair and span, the positions in the target of the words that probably translate it |
 | `/listPairs` | GET | optional `engine` |
 | `/listLanguageNames` | GET | `languages` (space-separated 3-letter codes), optional `locale` (`ca` for Catalan names, English otherwise) |
 

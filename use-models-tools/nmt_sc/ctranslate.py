@@ -26,6 +26,7 @@ import re
 import logging
 import unicodedata
 from .sentencepiecetokenizer import SentencePieceTokenizer
+from .wordalign import aligned_words, piece_spans, words
 
 class CTranslate():
 
@@ -162,6 +163,45 @@ class CTranslate():
         #Rebuild split sentences
         return tokenizer.sentence_from_tokens(sentences, translate, results)
 
+
+    def align(self, pairs):
+        """Where some words of each source sentence are in its translation.
+
+        pairs: (source, target, spans) with one sentence each and spans as (start, end) in source.
+        Returns, per pair and span, the (start, end) of the corresponding words of target. The target is
+        any translation, not only this model's: the model is made to write it and its attention is read."""
+        prepared = []
+        for source, target, _ in pairs:
+            texts = [self._replace_unknown_chars(text) for text in (source, target)]
+            pieces = [self.tokenizer.tokenize(text) for text in texts]
+            prepared.append((pieces, [piece_spans(text, p) for text, p in zip(texts, pieces)]))
+
+        usable = [i for i, (pieces, spans) in enumerate(prepared) if all(pieces) and None not in spans]
+        attention = {}
+        if usable:
+            results = self.translator.translate_batch(
+                [prepared[i][0][0] for i in usable], target_prefix=[prepared[i][0][1] for i in usable],
+                beam_size=1, return_attention=True,
+                max_decoding_length=max(len(prepared[i][0][1]) for i in usable) + 1)
+            attention = {i: result.attention[0] for i, result in zip(usable, results)}
+
+        output = []
+        for i, (source, target, spans) in enumerate(pairs):
+            if i not in attention:
+                output.append([[] for _ in spans])
+                continue
+            source_words, target_words = words(source), words(target)
+            links = aligned_words(attention[i], source_words, prepared[i][1][0], target_words, prepared[i][1][1])
+            output.append([[word for word, link in zip(target_words, links) if link is not None
+                            and source_words[link][0] < end and source_words[link][1] > start]
+                           for start, end in spans])
+        return output
+
+    def _replace_unknown_chars(self, text):
+        # Only one-to-one changes, so that positions stay the same.
+        return "".join(self.UNKNOWN_CHAR_REPLACEMENTS[c]
+                       if len(self.UNKNOWN_CHAR_REPLACEMENTS.get(c, "")) == 1 and self.tokenizer.is_unknown(c) else c
+                       for c in text)
 
     def _run_model(self, texts):
         result = self.translator.translate_batch([self.tokenizer.tokenize(text) for text in texts],
